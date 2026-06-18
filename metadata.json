@@ -1,0 +1,6 @@
+{
+  "name": "NoteFlow",
+  "description": "An interactive Synthesia-style piano visualizer with real-time chord detection, scrolling melody guides, responsive keyboard, sheet music strip, MIDI file playback, and interactive tutorial modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

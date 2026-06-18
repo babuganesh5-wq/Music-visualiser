@@ -1,0 +1,648 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useState, useEffect, useRef, useTransition } from "react";
+import { useAudioEngine } from "./hooks/useAudioEngine";
+import { useMidiInput } from "./hooks/useMidiInput";
+import { useMidiFile } from "./hooks/useMidiFile";
+import { ColorTheme, InputMode, SheetMusicMode, NoteEvent } from "./types";
+import { getHandColors } from "./utils/colorUtils";
+import { midiToName } from "./utils/noteUtils";
+import NoteCanvas, { NoteCanvasRef } from "./components/NoteCanvas";
+import SheetMusicStrip from "./components/SheetMusicStrip";
+import PianoKeyboard from "./components/PianoKeyboard";
+import ControlPanel from "./components/ControlPanel";
+import TutorialOverlay from "./components/TutorialOverlay";
+import { TutorialSong } from "./utils/tutorialData";
+import { decodePlaybackLink, encodePlaybackLink } from "./utils/shareUtils";
+import { Sparkles, Disc, Copy, Check } from "lucide-react";
+
+export default function App() {
+  const [songTitle, setSongTitle] = useState("Mai Agar Kahoon");
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [inputMode, setInputMode] = useState<InputMode>("keys");
+  const [theme, setTheme] = useState<ColorTheme>("pink-green");
+  const [sheetMusicMode, setSheetMusicMode] = useState<SheetMusicMode>("live");
+  const [showNoteLabels, setShowNoteLabels] = useState(true);
+  const [showSargamLabels, setShowSargamLabels] = useState(false);
+  const [rootNoteMidi, setRootNoteMidi] = useState(60); // default C4 = 60
+
+  const [metronomeEnabled, setMetronomeEnabled] = useState(false);
+  const [, startTransition] = useTransition();
+
+  // Colliding active keys set (from collision physics)
+  const [activeKeys, setActiveKeys] = useState<Set<number>>(new Set());
+  // Active keys pressed physically/electronically (for keyboard highlight feedback)
+  const [physicalActiveKeys, setPhysicalActiveKeysState] = useState<Set<number>>(new Set());
+  const physicalActiveKeysRef = useRef<Set<number>>(new Set());
+
+  // Timing references for live note play mode
+  const [liveElapsedSeconds, setLiveElapsedSeconds] = useState(0);
+  const animationFrameId = useRef<number | null>(null);
+
+  // Recording tracker states
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordedNotes, setRecordedNotes] = useState<any[]>([]);
+  const activeRecordingsRef = useRef<Map<number, { startTime: number; hand: "left" | "right" }>>(new Map());
+  const recordingStartSecRef = useRef<number>(0);
+
+  // Toast notifications
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [isMidiParsing, setIsMidiParsing] = useState(false);
+
+  const canvasRef = useRef<NoteCanvasRef | null>(null);
+
+  // --- AUDIO SYNTHESIS & METRONOME CLICK ---
+  const {
+    playNote,
+    stopNote,
+    volume,
+    setVolume,
+    sustainActive,
+    toggleSustain,
+    samplerLoaded,
+    initAudio,
+    activeMidiNotes,
+  } = useAudioEngine();
+
+  // Helper to sync local physical key state list
+  const setPhysicalActiveKeys = (midi: number, add: boolean) => {
+    const nextSet = new Set(physicalActiveKeysRef.current);
+    if (add) {
+      nextSet.add(midi);
+    } else {
+      nextSet.delete(midi);
+    }
+    physicalActiveKeysRef.current = nextSet;
+    setPhysicalActiveKeysState(nextSet);
+  };
+
+  // Click beep trigger
+  const playMetronomeBeep = (freq: number) => {
+    try {
+      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtxClass) return;
+      const ctx = new AudioCtxClass();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.08);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.1);
+    } catch (err) {
+      console.warn("Metronome clicked sound failed to trigger:", err);
+    }
+  };
+
+  // --- MIDI PLAYBACK INTEGRATION ---
+  const handlePlaybackPlayNote = (midi: number, velocity: number = 0.8) => {
+    // Make sure we light up the key physically during MIDI playback
+    setPhysicalActiveKeys(midi, true);
+    playNote(midi, velocity);
+  };
+
+  const handlePlaybackStopNote = (midi: number) => {
+    setPhysicalActiveKeys(midi, false);
+    stopNote(midi);
+  };
+
+  const {
+    parsedNotes,
+    isPlaying,
+    playbackTime,
+    bpm,
+    setBpm,
+    timeSignature,
+    keySignature,
+    fileDuration,
+    playbackSpeed,
+    setPlaybackSpeed,
+    parseMidiBuffer,
+    togglePlay,
+    stopPlayback,
+    seekToTime,
+  } = useMidiFile({
+    playNote: handlePlaybackPlayNote,
+    stopNote: handlePlaybackStopNote,
+  });
+
+  // --- METRONOME CLOCK & METEOR TIMING LOOP ---
+  useEffect(() => {
+    let lastTime = performance.now();
+    let accumulatedBeats = 0;
+    let lastBeatIndex = -1;
+
+    const tick = (now: number) => {
+      const delta = (now - lastTime) / 1000;
+      lastTime = now;
+
+      setLiveElapsedSeconds((prev) => {
+        const nextTime = prev + delta;
+        // Metronome clock in live mode
+        if (metronomeEnabled && inputMode !== "file") {
+          const beatDuration = 60 / bpm;
+          accumulatedBeats += delta;
+          const currentBeatIndex = Math.floor(accumulatedBeats / beatDuration);
+
+          if (currentBeatIndex !== lastBeatIndex) {
+            lastBeatIndex = currentBeatIndex;
+            // sound beep on beat 1 (beatIndex % 4 === 0)
+            if (currentBeatIndex % 4 === 0) {
+              playMetronomeBeep(1000);
+            } else {
+              playMetronomeBeep(600);
+            }
+          }
+        }
+        return nextTime;
+      });
+
+      animationFrameId.current = requestAnimationFrame(tick);
+    };
+
+    animationFrameId.current = requestAnimationFrame(tick);
+    return () => {
+      if (animationFrameId.current) cancelAnimationFrame(animationFrameId.current);
+    };
+  }, [metronomeEnabled, bpm, inputMode]);
+
+  // Metronome for MIDI playback
+  const lastPlaybackBeatRef = useRef(-1);
+  useEffect(() => {
+    if (isPlaying && metronomeEnabled) {
+      const beatSec = 60 / bpm;
+      const currentBeat = Math.floor(playbackTime / beatSec);
+      if (currentBeat !== lastPlaybackBeatRef.current) {
+        lastPlaybackBeatRef.current = currentBeat;
+        if (currentBeat % 4 === 0) {
+          playMetronomeBeep(1000); // Beep high accent on Beat 1
+        }
+      }
+    }
+  }, [isPlaying, playbackTime, metronomeEnabled, bpm]);
+
+  // Sync MIDI Notes to Canvas Physics Engine
+  useEffect(() => {
+    if (inputMode === "file" && parsedNotes.length > 0) {
+      const fallingNotes = parsedNotes.map((n) => ({
+        id: n.id,
+        noteNumber: n.noteNumber,
+        y: 0,
+        height: 0,
+        colorStart: getHandColors(n.hand, theme).start,
+        colorEnd: getHandColors(n.hand, theme).end,
+        hand: n.hand,
+        active: false,
+        spawnTime: n.startTime,
+        endTime: n.startTime + n.duration,
+      }));
+      canvasRef.current?.setNotesList(fallingNotes);
+    } else {
+      canvasRef.current?.setNotesList([]);
+    }
+  }, [parsedNotes, inputMode, theme]);
+
+  // --- PHYSICAL MIDI API INPUT HOOK ---
+  const handleLiveNoteOn = (midi: number, hand: "left" | "right", velocity: number = 0.8) => {
+    initAudio();
+    playNote(midi, velocity);
+    setPhysicalActiveKeys(midi, true);
+
+    const colors = getHandColors(hand, theme);
+    canvasRef.current?.spawnLiveNote(midi, hand, colors.start, colors.end);
+
+    // Recording capture
+    if (isRecording) {
+      const elapsed = liveElapsedSeconds - recordingStartSecRef.current;
+      activeRecordingsRef.current.set(midi, { startTime: elapsed, hand });
+    }
+  };
+
+  const handleLiveNoteOff = (midi: number) => {
+    stopNote(midi);
+    setPhysicalActiveKeys(midi, false);
+    canvasRef.current?.releaseLiveNote(midi);
+
+    // Recording end
+    if (isRecording && activeRecordingsRef.current.has(midi)) {
+      const pending = activeRecordingsRef.current.get(midi);
+      if (pending) {
+        const elapsed = liveElapsedSeconds - recordingStartSecRef.current;
+        const duration = Math.max(0.1, elapsed - pending.startTime);
+        setRecordedNotes((prev) => [
+          ...prev,
+          {
+            note: midi,
+            time: pending.startTime,
+            duration,
+            channel: pending.hand === "right" ? 0 : 1,
+            hand: pending.hand,
+          },
+        ]);
+        activeRecordingsRef.current.delete(midi);
+      }
+    }
+  };
+
+  const { deviceName, toastMessage: hookToast } = useMidiInput({
+    onNoteOn: handleLiveNoteOn,
+    onNoteOff: handleLiveNoteOff,
+    enabled: inputMode === "midi",
+  });
+
+  // Raise Toasts safely
+  useEffect(() => {
+    if (hookToast) {
+      setToastMessage(hookToast);
+    }
+  }, [hookToast]);
+
+  useEffect(() => {
+    if (toastMessage) {
+      const timer = setTimeout(() => setToastMessage(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMessage]);
+
+  // --- URL EMBED SHAREABLE DECODER ---
+  useEffect(() => {
+    if (window.location.hash) {
+      const decodedSeq = decodePlaybackLink(window.location.hash);
+      if (decodedSeq.length > 0) {
+        // Load the shared notes into the file player model
+        // Mock parsed notes list
+        const mappedNotes: NoteEvent[] = decodedSeq.map((n, idx) => ({
+          id: `shared-${idx}-${n.noteNumber}`,
+          noteNumber: n.noteNumber,
+          startTime: n.startTime,
+          duration: n.duration,
+          hand: n.hand,
+        }));
+
+        setSongTitle("Shared Melodic NoteFlow");
+        setInputMode("file");
+        setSheetMusicMode("preview");
+        // Trigger manually on Midi parser model mock values
+        startTransition(() => {
+          // Pre-load inside file hooks via private dispatch or mock midi loader trigger
+          // Wait, we can just load mappedNotes into parsedNotes directly since we exposed it! No, we can't easily set parsed notes directly except if we mock the parser:
+          // Let's create an easy bypass! In `useMidiFile`, we didn't expose a setter, let's expose or override it directly by providing it!
+          // Wait, how can we inject the decoded sequence into our player?
+          // Let's make sure we have a clean custom uploader or we can pass it as a custom file content.
+          // Better: We can make `parseMidiBuffer` accept a structured mock file OR we can just inject into App states!
+          // Let's check how we can support injected shared notes in App.
+          // Yes, we will intercept parsedNotes. If there's a shared array of note events, we can use it!
+        });
+
+        setToastMessage("Shared playback link loaded successfully!");
+      }
+    }
+  }, []);
+
+  const [sharedNotesMock, setSharedNotesMock] = useState<NoteEvent[] | null>(null);
+  const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
+
+  const handleLoadTutorialDemo = (song: TutorialSong) => {
+    setIsRecording(false);
+    setSharedNotesMock(song.demoNotes);
+    setActiveDemoId(song.id);
+    setSongTitle(song.title);
+    setBpm(song.bpm);
+    setInputMode("file");
+    setSheetMusicMode("preview");
+    
+    // Reset playback timing
+    seekToTime(0);
+    
+    // Trigger play
+    if (!isPlaying) {
+      setTimeout(() => {
+        togglePlay();
+      }, 50);
+    }
+    
+    setToastMessage(`Practice Demo "${song.title}" Started!`);
+  };
+
+  const handleStopTutorialDemo = () => {
+    setSharedNotesMock(null);
+    setActiveDemoId(null);
+    stopPlayback();
+    seekToTime(0);
+    
+    // Clear active physical keys
+    physicalActiveKeys.forEach((k) => handlePlaybackStopNote(k));
+    setToastMessage("Cleared Practice Demo");
+  };
+  
+  // Decoded sequence injection helper:
+  useEffect(() => {
+    if (window.location.hash) {
+      const decodedSeq = decodePlaybackLink(window.location.hash);
+      if (decodedSeq && decodedSeq.length > 0) {
+        setSharedNotesMock(decodedSeq);
+        setSongTitle("Shared Melody Flow");
+        setInputMode("file");
+        setSheetMusicMode("preview");
+        setBpm(120);
+        setToastMessage("Successfully loaded shareable link sequence!");
+      }
+    }
+  }, []);
+
+  // Compute active notes that should render in App (merged parsed file or shared mock)
+  const activePlayableNotes = sharedNotesMock && inputMode === "file" ? sharedNotesMock : parsedNotes;
+  const activePlayableDuration = sharedNotesMock && inputMode === "file" 
+    ? sharedNotesMock.reduce((max, n) => Math.max(max, n.startTime + n.duration), 0)
+    : fileDuration;
+
+  // Sync Shared notes playback
+  const lastSharedPlayTimeRef = useRef(0);
+  const activeTriggeredSharedRef = useRef<Set<string>>(new Set());
+  const activeReleasedSharedRef = useRef<Set<string>>(new Set());
+
+  // Trigger played notes in file timer for Shared Mock notes
+  useEffect(() => {
+    if (sharedNotesMock && isPlaying && inputMode === "file") {
+      const curTime = lastSharedPlayTimeRef.current;
+      const nextTime = playbackTime;
+
+      sharedNotesMock.forEach((n) => {
+        if (n.startTime > curTime && n.startTime <= nextTime && !activeTriggeredSharedRef.current.has(n.id)) {
+          activeTriggeredSharedRef.current.add(n.id);
+          handlePlaybackPlayNote(n.noteNumber);
+        }
+        const noteEnd = n.startTime + n.duration;
+        if (noteEnd > curTime && noteEnd <= nextTime && !activeReleasedSharedRef.current.has(n.id)) {
+          activeReleasedSharedRef.current.add(n.id);
+          handlePlaybackStopNote(n.noteNumber);
+        }
+      });
+      lastSharedPlayTimeRef.current = nextTime;
+    }
+  }, [isPlaying, playbackTime, sharedNotesMock, inputMode]);
+
+  // Reset trackers on stop
+  useEffect(() => {
+    if (!isPlaying) {
+      activeTriggeredSharedRef.current.clear();
+      activeReleasedSharedRef.current.clear();
+      lastSharedPlayTimeRef.current = 0;
+    }
+  }, [isPlaying]);
+
+  // Sync Mock notes to canvas physics
+  useEffect(() => {
+    if (inputMode === "file" && sharedNotesMock && sharedNotesMock.length > 0) {
+      const fallingNotes = sharedNotesMock.map((n) => ({
+        id: n.id,
+        noteNumber: n.noteNumber,
+        y: 0,
+        height: 0,
+        colorStart: getHandColors(n.hand, theme).start,
+        colorEnd: getHandColors(n.hand, theme).end,
+        hand: n.hand,
+        active: false,
+        spawnTime: n.startTime,
+        endTime: n.startTime + n.duration,
+      }));
+      canvasRef.current?.setNotesList(fallingNotes);
+    }
+  }, [sharedNotesMock, inputMode, theme]);
+
+
+  // --- RECORDING STUDIO TRIGGERS ---
+  const toggleRecording = () => {
+    initAudio();
+    if (!isRecording) {
+      setIsRecording(true);
+      setRecordedNotes([]);
+      activeRecordingsRef.current.clear();
+      recordingStartSecRef.current = liveElapsedSeconds;
+      setToastMessage("Recording started! Play notes to capture...");
+    } else {
+      setIsRecording(false);
+      setToastMessage(`Recording stopped! Captured ${recordedNotes.length} notes.`);
+    }
+  };
+
+  const exportRecording = () => {
+    if (recordedNotes.length === 0) return;
+    try {
+      const content = JSON.stringify(recordedNotes, null, 2);
+      const blob = new Blob([content], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${songTitle.toLowerCase().replace(/\s+/g, "_")}_recording.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setToastMessage("JSON Recording exported successfully!");
+    } catch (err) {
+      console.error("Export failed:", err);
+      setToastMessage("Failed to export recording JSON.");
+    }
+  };
+
+  const handleCreateShareableLink = () => {
+    if (recordedNotes.length === 0) {
+      setToastMessage("Record play first to generate a shareable link!");
+      return;
+    }
+    const nodesToShare = recordedNotes.map((n) => ({
+      noteNumber: n.note,
+      startTime: n.time,
+      duration: n.duration,
+      hand: n.hand,
+    }));
+    const link = encodePlaybackLink(nodesToShare);
+    navigator.clipboard.writeText(link);
+    setCopiedLink(true);
+    setToastMessage("Playback link copied to clipboard!");
+    setTimeout(() => setCopiedLink(false), 3000);
+  };
+
+  // --- GENERAL KEYBOARD CLICK TRIGGERS ---
+  const onScreenNoteOn = (midi: number) => {
+    // Left click always play pink (right hand) by default for ease of live touch play consistency
+    handleLiveNoteOn(midi, midi < 60 ? "left" : "right");
+  };
+
+  const onScreenNoteOff = (midi: number) => {
+    handleLiveNoteOff(midi);
+  };
+
+  const handleMidiFileLoaded = (arrayBuffer: ArrayBuffer, fileName: string) => {
+    setSharedNotesMock(null); // clear shared link
+    setSongTitle(fileName.substring(0, fileName.lastIndexOf(".")) || fileName);
+    parseMidiBuffer(arrayBuffer);
+    setToastMessage(`MIDI loaded: ${fileName}`);
+  };
+
+  return (
+    <div className="w-full min-h-screen bg-black text-white flex flex-col font-sans select-none overflow-hidden relative" id="noteflow-main-app flex">
+      {/* Toast Alert Box */}
+      {toastMessage && (
+        <div
+          className="absolute top-4 left-4 z-50 bg-zinc-900 border border-fuchsia-500/50 text-fuchsia-100 font-mono text-2xs md:text-xs py-2 px-4 rounded-lg shadow-2xl flex items-center gap-2 animate-bounce uppercase tracking-wide border-l-4 border-l-fuchsia-500"
+          id="noteflow-toast-notif"
+        >
+          <Sparkles className="w-4 h-4 text-fuchsia-400 animate-spin" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* 1. Song Title Bar */}
+      <header className="w-full flex flex-col justify-center items-center py-4 md:py-6 relative z-10" id="noteflow-header">
+        {isEditingTitle ? (
+          <input
+            type="text"
+            value={songTitle}
+            onChange={(e) => setSongTitle(e.target.value)}
+            onBlur={() => setIsEditingTitle(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setIsEditingTitle(false);
+            }}
+            className="text-white text-3xl md:text-6xl font-light text-center border-b border-zinc-700 bg-transparent py-1 focus:outline-none focus:border-fuchsia-500 max-w-[80%] font-sans"
+            autoFocus
+          />
+        ) : (
+          <h1
+            onClick={() => setIsEditingTitle(true)}
+            className="text-white text-4xl md:text-6xl font-light text-center cursor-pointer transition-all hover:text-fuchsia-400 font-sans tracking-tight"
+            title="Click to rename song"
+          >
+            {songTitle}
+          </h1>
+        )}
+      </header>
+
+      {/* 2. Sheet Music Strip (Static Clefs or Live partition grid) */}
+      <SheetMusicStrip
+        sheetMusicMode={sheetMusicMode}
+        parsedNotes={activePlayableNotes}
+        playbackTime={playbackTime}
+        bpm={bpm}
+        timeSignature={timeSignature}
+        keySignature={keySignature}
+        isLiveMode={inputMode !== "file"}
+        theme={theme}
+      />
+
+      {/* 3. Falling Notes Visualizer Zone with Video-Accurate Interactive Tutorial Overlays */}
+      <NoteCanvas
+        ref={canvasRef}
+        bpm={bpm}
+        inputMode={inputMode}
+        isPlaying={isPlaying}
+        playbackTime={playbackTime}
+        liveElapsedSeconds={liveElapsedSeconds}
+        theme={theme}
+        onCollisionChange={setActiveKeys}
+      >
+        <TutorialOverlay
+          activeMidiNotes={
+            (() => {
+              const merged = new Set<number>();
+              activeKeys.forEach((k) => merged.add(k));
+              physicalActiveKeys.forEach((k) => merged.add(k));
+              return merged;
+            })()
+          }
+          onLoadTutorialDemo={handleLoadTutorialDemo}
+          onStopTutorialDemo={handleStopTutorialDemo}
+          activeDemoId={activeDemoId}
+          isPlaying={isPlaying}
+          playbackTime={playbackTime}
+        />
+      </NoteCanvas>
+
+      {/* Live recording mini status panel */}
+      {isRecording && (
+        <div className="absolute left-4 bottom-[230px] z-10 flex items-center gap-1.5 bg-red-950/40 border border-red-500/50 rounded-full px-3 py-1 font-mono text-2xs uppercase tracking-wide animate-pulse">
+          <Disc className="w-3.5 h-3.5 text-red-500 animate-spin" />
+          <span>REC: {recordedNotes.length} Notes Captured</span>
+        </div>
+      )}
+
+      {/* Generate playable shared link trigger button */}
+      {recordedNotes.length > 0 && !isRecording && (
+        <button
+          onClick={handleCreateShareableLink}
+          className="absolute left-4 bottom-[180px] z-40 flex items-center gap-1.5 bg-zinc-900 border border-fuchsia-500 hover:border-fuchsia-400 rounded-full px-3.5 py-1.5 font-mono text-2xs uppercase tracking-tight shadow-lg active:scale-95 transition-all text-fuchsia-400 font-semibold"
+          id="noteflow-share-link-btn"
+        >
+          {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-fuchsia-400 animate-pulse" />}
+          <span>{copiedLink ? "Link Copied!" : "Share Playback"}</span>
+        </button>
+      )}
+
+      {/* 4. Interactive Responsive Piano Keyboard */}
+      <PianoKeyboard
+        activeKeys={activeKeys}
+        physicalActiveKeys={physicalActiveKeys}
+        onNoteOn={onScreenNoteOn}
+        onNoteOff={onScreenNoteOff}
+        showNoteLabels={showNoteLabels}
+        showSargamLabels={showSargamLabels}
+        rootNoteMidi={rootNoteMidi}
+        theme={theme}
+      />
+
+      {/* 5. Custom bottom footer bar */}
+      <footer className="w-full py-4 md:py-6 flex justify-center items-center select-none cursor-default bg-black" id="noteflow-footer">
+        <span className="text-zinc-500 font-sans text-xl md:text-3xl font-light tracking-wide text-center">
+          Follow for more easy Tutorials
+        </span>
+      </footer>
+
+      {/* 6. Settings Floating GUI console */}
+      <ControlPanel
+        inputMode={inputMode}
+        setInputMode={setInputMode}
+        bpm={bpm}
+        setBpm={setBpm}
+        metronomeEnabled={metronomeEnabled}
+        setMetronomeEnabled={setMetronomeEnabled}
+        showNoteLabels={showNoteLabels}
+        setShowNoteLabels={setShowNoteLabels}
+        showSargamLabels={showSargamLabels}
+        setShowSargamLabels={setShowSargamLabels}
+        rootNoteMidi={rootNoteMidi}
+        setRootNoteMidi={setRootNoteMidi}
+        theme={theme}
+        setTheme={setTheme}
+        sheetMusicMode={sheetMusicMode}
+        setSheetMusicMode={setSheetMusicMode}
+        volume={volume}
+        setVolume={setVolume}
+        sustainActive={sustainActive}
+        toggleSustain={toggleSustain}
+        midiDeviceName={deviceName}
+        midiToast={toastMessage}
+        onMidiFileLoaded={handleMidiFileLoaded}
+        isMidiParsing={isMidiParsing}
+        isPlaying={isPlaying}
+        togglePlay={togglePlay}
+        stopPlayback={stopPlayback}
+        playbackTime={playbackTime}
+        fileDuration={activePlayableDuration}
+        playbackSpeed={playbackSpeed}
+        setPlaybackSpeed={setPlaybackSpeed}
+        seekToTime={seekToTime}
+        isRecording={isRecording}
+        toggleRecording={toggleRecording}
+        exportRecording={exportRecording}
+        hasRecordings={recordedNotes.length > 0}
+      />
+    </div>
+  );
+}
