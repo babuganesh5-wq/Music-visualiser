@@ -1,0 +1,25 @@
+{
+  "name": "Sai piano roll experience",
+  "short_name": "Sai Piano",
+  "description": "A high-performance Synthesia-style piano roll experience owned by Sai Music Academy featuring studio acoustics and falling notes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

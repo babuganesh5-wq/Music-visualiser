@@ -47,7 +47,7 @@ const NoteCanvas = forwardRef<NoteCanvasRef, NoteCanvasProps>(
     return (
       <div
         className="w-full flex-1 relative bg-black overflow-hidden"
-        style={{ minHeight: "220px" }}
+        style={{ minHeight: "100px" }}
         id="falling-notes-canvas-wrapper"
       >
         <canvas

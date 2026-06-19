@@ -1,6 +1,6 @@
 {
-  "name": "Sai piano roll experience",
-  "description": "A high-performance Synthesia-style piano roll experience owned by Sai Music Academy. Celebrates v2.5 stable release with live falling notes, grand acoustic keybeds, and dynamic studio processing.",
+  "name": "Sai Piano Experience",
+  "description": "A high-performance Synthesia-style piano roll experience. Celebrates v2.5 stable release with live falling notes, grand acoustic keybeds, and dynamic studio processing.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

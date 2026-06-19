@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Gradient: Deep Charcoal/Zinc Dark Matte -->
+    <radialGradient id="bgGrad" cx="50%" cy="40%" r="60%" fx="50%" fy="30%">
+      <stop offset="0%" stop-color="#18181b" />
+      <stop offset="100%" stop-color="#09090b" />
+    </radialGradient>
+
+    <!-- Key & Roll Metallic Gradients -->
+    <linearGradient id="goldKeyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#eab308" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+
+    <linearGradient id="cyberRollGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a21caf" />
+      <stop offset="100%" stop-color="#d946ef" />
+    </linearGradient>
+
+    <linearGradient id="cyberRollGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+
+    <linearGradient id="ivoryGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="85%" stop-color="#f4f4f5" />
+      <stop offset="100%" stop-color="#e4e4e7" />
+    </linearGradient>
+
+    <!-- Sleek Shadow Effects -->
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+    <filter id="softShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000000" flood-opacity="0.6" />
+    </filter>
+  </defs>
+
+  <!-- Root App Icon Background with Rounded Corners (Perfect squircle for Android & Web) -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgGrad)" stroke="#27272a" stroke-width="4" />
+
+  <!-- Inner ambient glowing halo representing music and light -->
+  <circle cx="256" cy="200" r="160" fill="none" stroke="#eab308" stroke-width="2" opacity="0.15" filter="url(#glow)" />
+  <circle cx="256" cy="200" r="220" fill="none" stroke="#d946ef" stroke-width="2" opacity="0.08" filter="url(#glow)" />
+
+  <!-- The Falling Note Roll (Synthesia Bars) Background Grid Lines -->
+  <g opacity="0.15">
+    <line x1="156" y1="40" x2="156" y2="340" stroke="#71717a" stroke-width="2" stroke-dasharray="8,8" />
+    <line x1="220" y1="40" x2="220" y2="340" stroke="#71717a" stroke-width="2" stroke-dasharray="8,8" />
+    <line x1="292" y1="40" x2="292" y2="340" stroke="#71717a" stroke-width="2" stroke-dasharray="8,8" />
+    <line x1="356" y1="40" x2="356" y2="340" stroke="#71717a" stroke-width="2" stroke-dasharray="8,8" />
+  </g>
+
+  <!-- High-Tech Falling Notes (The Piano Roll blocks) -->
+  <!-- Falling purple note -->
+  <rect x="160" y="60" width="56" height="110" rx="14" fill="url(#cyberRollGrad1)" filter="url(#glow)" />
+  <rect x="166" y="66" width="44" height="20" rx="8" fill="#fdf4ff" opacity="0.3" />
+
+  <!-- Falling green note -->
+  <rect x="296" y="110" width="56" height="140" rx="14" fill="url(#cyberRollGrad2)" filter="url(#glow)" />
+  <rect x="302" y="116" width="44" height="20" rx="8" fill="#ecfdf5" opacity="0.3" />
+
+  <!-- Floating golden indicator accents -->
+  <circle cx="256" cy="90" r="6" fill="#eab308" filter="url(#glow)" />
+  <circle cx="210" cy="220" r="4" fill="#d946ef" filter="url(#glow)" stroke="#ffffff" stroke-width="1" />
+
+  <!-- Premium Grand Piano Keyboard Construction -->
+  <g filter="url(#softShadow)">
+    <!-- White Keys Base Board -->
+    <rect x="96" y="320" width="320" height="130" rx="16" fill="url(#ivoryGrad)" stroke="#18181b" stroke-width="3" />
+
+    <!-- Keyboard Key Dividers -->
+    <line x1="141" y1="320" x2="141" y2="445" stroke="#a1a1aa" stroke-width="2.5" />
+    <line x1="186" y1="320" x2="186" y2="445" stroke="#a1a1aa" stroke-width="2.5" />
+    <line x1="231" y1="320" x2="231" y2="445" stroke="#a1a1aa" stroke-width="2.5" />
+    <line x1="276" y1="320" x2="276" y2="445" stroke="#a1a1aa" stroke-width="2.5" />
+    <line x1="321" y1="320" x2="321" y2="445" stroke="#a1a1aa" stroke-width="2.5" />
+    <line x1="366" y1="320" x2="366" y2="445" stroke="#a1a1aa" stroke-width="2.5" />
+
+    <!-- Premium Golden Polish Front Highlight on the White Keys -->
+    <path d="M 98,442 Q 256,448 414,442 L 414,448 Q 256,451 98,448 Z" fill="url(#goldKeyGrad)" opacity="0.9" />
+
+    <!-- Black Keys (Accidentals) with Depth & Gold Highlights -->
+    <!-- Black Key 1 (C# style) -->
+    <rect x="126" y="320" width="28" height="76" rx="4" fill="#09090b" stroke="#000" stroke-width="1.5" />
+    <rect x="131" y="320" width="18" height="70" rx="2" fill="url(#goldKeyGrad)" opacity="0.35" />
+
+    <!-- Black Key 2 (D# style) -->
+    <rect x="171" y="320" width="28" height="76" rx="4" fill="#09090b" stroke="#000" stroke-width="1.5" />
+    <rect x="176" y="320" width="18" height="70" rx="2" fill="url(#goldKeyGrad)" opacity="0.35" />
+
+    <!-- Black Key 3 (F# style) -->
+    <rect x="259" y="320" width="28" height="76" rx="4" fill="#09090b" stroke="#000" stroke-width="1.5" />
+    <rect x="264" y="320" width="18" height="70" rx="2" fill="url(#goldKeyGrad)" opacity="0.35" />
+
+    <!-- Black Key 4 (G# style) -->
+    <rect x="304" y="320" width="28" height="76" rx="4" fill="#09090b" stroke="#000" stroke-width="1.5" />
+    <rect x="309" y="320" width="18" height="70" rx="2" fill="url(#goldKeyGrad)" opacity="0.35" />
+
+    <!-- Black Key 5 (A# style) -->
+    <rect x="349" y="320" width="28" height="76" rx="4" fill="#09090b" stroke="#000" stroke-width="1.5" />
+    <rect x="354" y="320" width="18" height="70" rx="2" fill="url(#goldKeyGrad)" opacity="0.35" />
+  </g>
+
+  <!-- Elegant Brand Text Badge: 'SMA' for Sai Music Academy -->
+  <rect x="196" y="468" width="120" height="24" rx="12" fill="#18181b" stroke="#eab308" stroke-width="1.5" opacity="0.9" />
+  <text x="256" y="484" font-family="'JetBrains Mono', 'Fira Code', monospace" font-size="12" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="3">SAI MUSIC</text>
+</svg>

@@ -12,6 +12,7 @@ import { ColorTheme } from "../types";
 interface PianoKeyboardProps {
   activeKeys: Set<number>; // currently colliding keys
   physicalActiveKeys: Set<number>; // physically pressed keys
+  physicalActiveSources?: Record<number, "mouse" | "computer" | "midi" | "file">;
   onNoteOn: (midi: number) => void;
   onNoteOff: (midi: number) => void;
   showNoteLabels: boolean;
@@ -23,6 +24,7 @@ interface PianoKeyboardProps {
 export default function PianoKeyboard({
   activeKeys,
   physicalActiveKeys,
+  physicalActiveSources = {},
   onNoteOn,
   onNoteOff,
   showNoteLabels,
@@ -61,11 +63,35 @@ export default function PianoKeyboard({
 
   const getActiveBackground = (midi: number, isBlack: boolean) => {
     if (!isKeyActive(midi)) return {};
-    const hand = midi < 60 ? "left" : "right";
-    const colors = getHandColors(hand, theme);
+    const source = physicalActiveSources?.[midi] || "mouse";
+
+    // Dynamic, distinctive, and vibrant gradients based on source
+    let startColor = "";
+    let endColor = "";
+
+    if (source === "computer") {
+      // Fuchsia-Purple theme for desktop keyboard input
+      startColor = "#e879f9";
+      endColor = "#a855f7";
+    } else if (source === "midi") {
+      // Emerald-Green theme for physical external MIDI controller
+      startColor = "#34d399";
+      endColor = "#059669";
+    } else if (source === "file") {
+      // Sky-Blue theme for synced MIDI stream playback
+      startColor = "#38bdf8";
+      endColor = "#2563eb";
+    } else {
+      // Default Touch/Screen click (from hand configuration setup)
+      const hand = midi < 60 ? "left" : "right";
+      const colors = getHandColors(hand, theme);
+      startColor = colors.start;
+      endColor = colors.end;
+    }
+
     return {
-      background: `linear-gradient(to bottom, ${colors.start}, ${colors.end})`,
-      boxShadow: `0 0 16px ${colors.start}, 0 0 4px ${colors.end}`,
+      background: `linear-gradient(to bottom, ${startColor}, ${endColor})`,
+      boxShadow: `0 0 16px ${startColor}, 0 0 4px ${endColor}`,
     };
   };
 

@@ -18,8 +18,54 @@ import ActiveNoteHUD from "./components/ActiveNoteHUD";
 import { decodePlaybackLink, encodePlaybackLink } from "./utils/shareUtils";
 import { Sparkles, Disc, Copy, Check } from "lucide-react";
 
+// Standard Virtual Piano Map - Maps computer / laptop keyboards to premium musical notes
+const COMPUTER_KEY_MAP: Record<string, number> = {
+  // Lower Bass Octave White Keys (C3 to B3)
+  "KeyZ": 48, // C3
+  "KeyX": 50, // D3
+  "KeyC": 52, // E3
+  "KeyV": 53, // F3
+  "KeyB": 55, // G3
+  "KeyN": 57, // A3
+  "KeyM": 59, // B3
+  "Comma": 60, // C4
+  "Period": 62, // D4
+  "Slash": 64, // E4
+
+  // Lower Bass Octave Black Keys (Accidentals)
+  "KeyS": 49, // C#3
+  "KeyD": 51, // D#3
+  "KeyG": 54, // F#3
+  "KeyH": 56, // G#3
+  "KeyJ": 58, // A#3
+  "KeyL": 61, // C#4
+  "Semicolon": 63, // D#4
+
+  // Middle/Upper Octave White Keys (C4 to F5)
+  "KeyA": 60, // C4
+  "KeyS_alternative": 62, // handled through code to avoid S key conflict
+  "KeyF": 65, // F4
+  "KeyG_alternative": 67, // handled through code if base row not matching
+  "KeyH_alternative": 69,
+  "KeyJ_alternative": 71,
+  "KeyK": 72, // C5
+  "Quote": 77, // F5
+
+  // Specific high-priority middle-octave standard mapping
+  // White keys: A, S, D, F, G, H, J, K, L, Semicolon, Quote
+  // Black keys: W, E, T, Y, U, O, P, BracketLeft
+  "KeyW": 61, // C#4
+  "KeyE": 63, // D#4
+  "KeyT": 66, // F#4
+  "KeyY": 68, // G#4
+  "KeyU": 70, // A#4
+  "KeyO": 73, // C#5
+  "KeyP": 75, // D#5
+  "BracketLeft": 78, // F#5
+};
+
 export default function App() {
-  const [songTitle, setSongTitle] = useState("Mai Agar Kahoon");
+  const [songTitle, setSongTitle] = useState("Sai Piano Experience");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>("keys");
   const [theme, setTheme] = useState<ColorTheme>("pink-green");
@@ -35,6 +81,7 @@ export default function App() {
   const [activeKeys, setActiveKeys] = useState<Set<number>>(new Set());
   // Active keys pressed physically/electronically (for keyboard highlight feedback)
   const [physicalActiveKeys, setPhysicalActiveKeysState] = useState<Set<number>>(new Set());
+  const [physicalActiveSources, setPhysicalActiveSources] = useState<Record<number, "mouse" | "computer" | "midi" | "file">>({});
   const physicalActiveKeysRef = useRef<Set<number>>(new Set());
 
   // Timing references for live note play mode
@@ -83,8 +130,8 @@ export default function App() {
     audioState,
   } = useAudioEngine();
 
-  // Helper to sync local physical key state list
-  const setPhysicalActiveKeys = (midi: number, add: boolean) => {
+  // Helper to sync local physical key state list and tracking source
+  const setPhysicalActiveKeys = (midi: number, add: boolean, source: "mouse" | "computer" | "midi" | "file" = "computer") => {
     const nextSet = new Set(physicalActiveKeysRef.current);
     if (add) {
       nextSet.add(midi);
@@ -93,6 +140,16 @@ export default function App() {
     }
     physicalActiveKeysRef.current = nextSet;
     setPhysicalActiveKeysState(nextSet);
+
+    setPhysicalActiveSources((prev) => {
+      const next = { ...prev };
+      if (add) {
+        next[midi] = source;
+      } else {
+        delete next[midi];
+      }
+      return next;
+    });
   };
 
   // Click beep trigger
@@ -119,12 +176,12 @@ export default function App() {
   // --- MIDI PLAYBACK INTEGRATION ---
   const handlePlaybackPlayNote = (midi: number, velocity: number = 0.8) => {
     // Make sure we light up the key physically during MIDI playback
-    setPhysicalActiveKeys(midi, true);
+    setPhysicalActiveKeys(midi, true, "file");
     playNote(midi, velocity);
   };
 
   const handlePlaybackStopNote = (midi: number) => {
-    setPhysicalActiveKeys(midi, false);
+    setPhysicalActiveKeys(midi, false, "file");
     stopNote(midi);
   };
 
@@ -225,10 +282,10 @@ export default function App() {
   }, [parsedNotes, inputMode, theme]);
 
   // --- PHYSICAL MIDI API INPUT HOOK ---
-  const handleLiveNoteOn = (midi: number, hand: "left" | "right", velocity: number = 0.8) => {
+  const handleLiveNoteOn = (midi: number, hand: "left" | "right", velocity: number = 0.8, source: "mouse" | "computer" | "midi" | "file" = "computer") => {
     initAudio();
     playNote(midi, velocity);
-    setPhysicalActiveKeys(midi, true);
+    setPhysicalActiveKeys(midi, true, source);
 
     const colors = getHandColors(hand, theme);
     canvasRef.current?.spawnLiveNote(midi, hand, colors.start, colors.end);
@@ -267,9 +324,9 @@ export default function App() {
   };
 
   const { deviceName, toastMessage: hookToast } = useMidiInput({
-    onNoteOn: handleLiveNoteOn,
+    onNoteOn: (midi, hand, velocity) => handleLiveNoteOn(midi, hand, velocity, "midi"),
     onNoteOff: handleLiveNoteOff,
-    enabled: inputMode === "midi",
+    enabled: true,
   });
 
   // Raise Toasts safely
@@ -451,10 +508,85 @@ export default function App() {
     setTimeout(() => setCopiedLink(false), 3000);
   };
 
+  // --- COMPUTER KEYBOARD INPUT LISTENER ---
+  useEffect(() => {
+    // Track keys currently pressed to avoid browser auto-repeat triggers
+    const activeComputerKeys = new Set<string>();
+
+    const getMidiNoteFromCode = (code: string): number | null => {
+      // Direct exact mapping from layout helper dictionaries
+      if (COMPUTER_KEY_MAP[code] !== undefined) {
+        return COMPUTER_KEY_MAP[code];
+      }
+
+      // Handle alternative mappings gracefully
+      if (code === "KeyS") return 62; // D4 (When using middle octave play)
+      if (code === "KeyD") return 64; // E4
+      if (code === "KeyG") return 67; // G4
+      if (code === "KeyH") return 69; // A4
+      if (code === "KeyJ") return 71; // B4
+      if (code === "KeyL") return 74; // D5
+      if (code === "Semicolon") return 76; // E5
+
+      return null;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Prevent triggers if user is actively entering text
+      if (
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "TEXTAREA" ||
+        isEditingTitle
+      ) {
+        return;
+      }
+
+      // Ignore repeat key events from keyhold
+      if (e.repeat) return;
+
+      const midi = getMidiNoteFromCode(e.code);
+      if (midi !== null) {
+        // Only prevent default on playable keys to avoid disrupting browser shortcuts (like F5 or Ctrl+R)
+        e.preventDefault();
+        activeComputerKeys.add(e.code);
+        // Play live note
+        handleLiveNoteOn(midi, midi < 60 ? "left" : "right", 0.8, "computer");
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      // If key wasn't active, skip
+      if (!activeComputerKeys.has(e.code)) return;
+
+      const midi = getMidiNoteFromCode(e.code);
+      if (midi !== null) {
+        e.preventDefault();
+        activeComputerKeys.delete(e.code);
+        handleLiveNoteOff(midi);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+      
+      // Release any lingering keys played via computer keyboard
+      activeComputerKeys.forEach(code => {
+        const midi = getMidiNoteFromCode(code);
+        if (midi !== null) {
+          handleLiveNoteOff(midi);
+        }
+      });
+    };
+  }, [isEditingTitle]);
+
   // --- GENERAL KEYBOARD CLICK TRIGGERS ---
   const onScreenNoteOn = (midi: number) => {
     // Left click always play pink (right hand) by default for ease of live touch play consistency
-    handleLiveNoteOn(midi, midi < 60 ? "left" : "right");
+    handleLiveNoteOn(midi, midi < 60 ? "left" : "right", 0.8, "mouse");
   };
 
   const onScreenNoteOff = (midi: number) => {
@@ -469,7 +601,7 @@ export default function App() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-black text-white flex flex-col font-sans select-none overflow-hidden relative" id="noteflow-main-app flex">
+    <div className="w-full h-screen h-[100dvh] max-h-screen max-h-[100dvh] bg-black text-white flex flex-col font-sans select-none overflow-hidden relative" id="noteflow-main-app">
       {/* Toast Alert Box */}
       {toastMessage && (
         <div
@@ -482,7 +614,7 @@ export default function App() {
       )}
 
       {/* 1. Song Title Bar */}
-      <header className="w-full flex flex-col justify-center items-center py-4 md:py-6 relative z-10" id="noteflow-header">
+      <header className="w-full flex flex-col justify-center items-center py-1.5 md:py-3 relative z-10 shrink-0" id="noteflow-header">
         {isEditingTitle ? (
           <input
             type="text"
@@ -492,29 +624,28 @@ export default function App() {
             onKeyDown={(e) => {
               if (e.key === "Enter") setIsEditingTitle(false);
             }}
-            className="text-white text-3xl md:text-6xl font-light text-center border-b border-zinc-700 bg-transparent py-1 focus:outline-none focus:border-fuchsia-500 max-w-[80%] font-sans"
+            className="text-white text-xl sm:text-3xl md:text-5xl font-light text-center border-b border-zinc-700 bg-transparent py-0.5 focus:outline-none focus:border-fuchsia-500 max-w-[80%] font-sans"
             autoFocus
           />
         ) : (
           <h1
             onClick={() => setIsEditingTitle(true)}
-            className="text-white text-4xl md:text-6xl font-light text-center cursor-pointer transition-all hover:text-fuchsia-400 font-sans tracking-tight"
+            className="text-white text-xl sm:text-3xl md:text-5xl font-light text-center cursor-pointer transition-all hover:text-fuchsia-400 font-sans tracking-tight"
             title="Click to rename song"
           >
             {songTitle}
           </h1>
         )}
-        <div className="flex flex-col md:flex-row items-center gap-2 mt-2" id="noteflow-build-badge">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 bg-zinc-950/85 border border-emerald-500/40 text-emerald-400 rounded-full font-mono text-[9px] md:text-[10px] tracking-wider flex items-center gap-1.5 shadow-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              v2.5 STABLE BUILD
+        <div className="flex items-center gap-2 mt-0.5 sm:mt-1" id="noteflow-build-badge">
+          <div className="flex items-center gap-1.5">
+            <span className="px-2 py-0.5 bg-zinc-950/85 border border-emerald-500/40 text-emerald-400 rounded-full font-mono text-[8px] md:text-[10px] tracking-wider flex items-center gap-1 shadow-md">
+              <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span>
+              STABLE BUILD
             </span>
-            <span className="text-zinc-400/90 text-[9px] md:text-[10px] font-mono">Official 1st Release</span>
           </div>
-          <div className="hidden md:block text-zinc-650 font-mono text-[10px]">•</div>
-          <span className="text-fuchsia-400/90 text-[10px] tracking-widest uppercase font-mono font-medium hover:text-fuchsia-300 transition-colors">
-            Sai Music Academy
+          <div className="text-zinc-650 font-mono text-[8px] md:text-[10px]">•</div>
+          <span className="text-fuchsia-400/90 text-[8px] md:text-[10px] tracking-widest font-mono font-medium hover:text-fuchsia-300 transition-colors">
+            Sai Piano Experience
           </span>
         </div>
       </header>
@@ -529,10 +660,15 @@ export default function App() {
         keySignature={keySignature}
         isLiveMode={inputMode !== "file"}
         theme={theme}
+        activeKeys={activeKeys}
+        physicalActiveKeys={physicalActiveKeys}
+        physicalActiveSources={physicalActiveSources}
+        onNoteOn={onScreenNoteOn}
+        onNoteOff={onScreenNoteOff}
       />
 
       {/* 3. Falling Notes Visualizer Zone and Telemetry Display */}
-      <div className="w-full flex-1 min-h-[220px] relative flex flex-col md:block" id="noteflow-visualizer-container">
+      <div className="w-full flex-1 min-h-[100px] md:min-h-[180px] relative flex flex-col" id="noteflow-visualizer-container">
         <NoteCanvas
           ref={canvasRef}
           bpm={bpm}
@@ -545,11 +681,13 @@ export default function App() {
         />
 
         {/* Real-time high-precision Note and Chord HUD Display */}
-        <div className="absolute top-4 right-4 z-40 max-md:static max-md:mx-4 max-md:my-3">
+        <div className="absolute top-2 right-2 md:top-4 md:right-4 z-40 scale-85 sm:scale-100 origin-top-right">
           <ActiveNoteHUD
             activeKeys={activeKeys}
             physicalActiveKeys={physicalActiveKeys}
+            physicalActiveSources={physicalActiveSources}
             rootNoteMidi={rootNoteMidi}
+            deviceName={deviceName}
           />
         </div>
       </div>
@@ -578,6 +716,7 @@ export default function App() {
       <PianoKeyboard
         activeKeys={activeKeys}
         physicalActiveKeys={physicalActiveKeys}
+        physicalActiveSources={physicalActiveSources}
         onNoteOn={onScreenNoteOn}
         onNoteOff={onScreenNoteOff}
         showNoteLabels={showNoteLabels}
@@ -587,8 +726,8 @@ export default function App() {
       />
 
       {/* 5. Custom bottom footer bar */}
-      <footer className="w-full py-4 md:py-6 flex justify-center items-center select-none cursor-default bg-black" id="noteflow-footer">
-        <span className="text-zinc-500 font-sans text-xl md:text-3xl font-light tracking-wide text-center">
+      <footer className="w-full py-1.5 md:py-3 flex justify-center items-center select-none cursor-default bg-black shrink-0" id="noteflow-footer">
+        <span className="text-zinc-650 font-sans text-[10px] md:text-xs font-light tracking-wide text-center uppercase">
           Follow for more easy Tutorials
         </span>
       </footer>

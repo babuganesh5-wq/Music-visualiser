@@ -4,8 +4,7 @@
  */
 
 import { SheetMusicMode, NoteEvent } from "../types";
-import StaticStaff from "./StaticStaff";
-import LiveStaff from "./LiveStaff";
+import InteractiveGrandStaff from "./InteractiveGrandStaff";
 import NotePreview from "./NotePreview";
 
 interface SheetMusicStripProps {
@@ -17,6 +16,13 @@ interface SheetMusicStripProps {
   keySignature: string;
   isLiveMode: boolean;
   theme: "pink-green" | "blue-orange" | "gold-teal";
+  
+  // Interactive communication callbacks
+  activeKeys: Set<number>;
+  physicalActiveKeys: Set<number>;
+  physicalActiveSources?: Record<number, "mouse" | "computer" | "midi" | "file">;
+  onNoteOn?: (midi: number) => void;
+  onNoteOff?: (midi: number) => void;
 }
 
 export default function SheetMusicStrip({
@@ -28,28 +34,38 @@ export default function SheetMusicStrip({
   keySignature,
   isLiveMode,
   theme,
+  activeKeys,
+  physicalActiveKeys,
+  physicalActiveSources = {},
+  onNoteOn,
+  onNoteOff,
 }: SheetMusicStripProps) {
   return (
     <div
-      className="hidden md:block w-full h-[120px] bg-white text-black border-b border-zinc-800 overflow-hidden relative"
+      className="w-full h-[155px] sm:h-[185px] bg-zinc-950 text-white border-b border-zinc-900 overflow-hidden relative shrink-0"
       id="sheet-music-strip"
     >
       {sheetMusicMode === "static" && (
-        <StaticStaff
-          bpm={bpm}
-          timeSignature={timeSignature}
+        <InteractiveGrandStaff
+          activeKeys={activeKeys}
+          physicalActiveKeys={physicalActiveKeys}
+          physicalActiveSources={physicalActiveSources}
+          onNoteOn={onNoteOn}
+          onNoteOff={onNoteOff}
           keySignature={keySignature}
+          theme={theme}
         />
       )}
       
       {sheetMusicMode === "live" && (
-        <LiveStaff
-          parsedNotes={parsedNotes}
-          playbackTime={playbackTime}
-          bpm={bpm}
-          timeSignature={timeSignature}
+        <InteractiveGrandStaff
+          activeKeys={activeKeys}
+          physicalActiveKeys={physicalActiveKeys}
+          physicalActiveSources={physicalActiveSources}
+          onNoteOn={onNoteOn}
+          onNoteOff={onNoteOff}
           keySignature={keySignature}
-          isLiveMode={isLiveMode}
+          theme={theme}
         />
       )}
 

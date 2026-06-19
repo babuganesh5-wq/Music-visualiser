@@ -290,6 +290,57 @@ export default function ControlPanel({
             </div>
           )}
 
+          {inputMode === "keys" && (
+            <div className="flex flex-col gap-2 bg-zinc-900/60 p-3 rounded-lg border border-zinc-800" id="keyboard-shortcuts-help">
+              <span className="text-[10px] text-zinc-500 font-mono uppercase tracking-wider font-bold block mb-1">
+                🎹 Computer Keyboard play keys
+              </span>
+              <div className="grid grid-cols-2 gap-y-1.5 text-[10.5px] font-mono text-zinc-350">
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">A</kbd>
+                  <span className="text-zinc-400">→ C4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">S</kbd>
+                  <span className="text-zinc-400">→ D4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">D</kbd>
+                  <span className="text-zinc-400">→ E4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">F</kbd>
+                  <span className="text-zinc-400">→ F4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">G</kbd>
+                  <span className="text-zinc-400">→ G4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">H</kbd>
+                  <span className="text-zinc-400">→ A4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">J</kbd>
+                  <span className="text-zinc-400">→ B4 Note</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded text-fuchsia-400 font-bold shadow-sm">K</kbd>
+                  <span className="text-zinc-400">→ C5 Note</span>
+                </div>
+                <div className="col-span-2 border-t border-zinc-800/60 my-1 pt-1.5 text-[9.5px] text-zinc-400">
+                  <span className="text-fuchsia-400 font-bold">Black Keys:</span> Use row above (<span className="text-zinc-200 font-bold">W, E, T, Y, U, O, P</span>)
+                </div>
+                <div className="col-span-2 text-[9.5px] text-zinc-400">
+                  <span className="text-amber-500 font-bold">Bass Row:</span> Play low octave C3-B3 with keys (<span className="text-zinc-200 font-bold">Z, X, C, V, B, N, M</span>)
+                </div>
+                <div className="col-span-2 text-[9.5px] text-zinc-400">
+                  <span className="text-emerald-400 font-bold">Sustain:</span> Hold <kbd className="px-1.5 py-0.5 bg-zinc-950 border border-zinc-800 rounded font-sans text-[10px]">Spacebar</kbd> pedal
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Section: Instrument Preset Sound Studio */}
           <div className="flex flex-col gap-3.5 border-t border-b border-zinc-900 py-3.5" id="audio-studio-rack">
             <div className="flex items-center justify-between">
