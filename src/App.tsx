@@ -14,8 +14,7 @@ import NoteCanvas, { NoteCanvasRef } from "./components/NoteCanvas";
 import SheetMusicStrip from "./components/SheetMusicStrip";
 import PianoKeyboard from "./components/PianoKeyboard";
 import ControlPanel from "./components/ControlPanel";
-import TutorialOverlay from "./components/TutorialOverlay";
-import { TutorialSong } from "./utils/tutorialData";
+import ActiveNoteHUD from "./components/ActiveNoteHUD";
 import { decodePlaybackLink, encodePlaybackLink } from "./utils/shareUtils";
 import { Sparkles, Disc, Copy, Check } from "lucide-react";
 
@@ -63,9 +62,25 @@ export default function App() {
     setVolume,
     sustainActive,
     toggleSustain,
-    samplerLoaded,
     initAudio,
     activeMidiNotes,
+
+    instrument,
+    setInstrument,
+    instrumentLoading,
+    reverbEnabled,
+    setReverbEnabled,
+    reverbDecay,
+    setReverbDecay,
+    reverbWet,
+    setReverbWet,
+    tremoloEnabled,
+    setTremoloEnabled,
+    tremoloFreq,
+    setTremoloFreq,
+    tremoloDepth,
+    setTremoloDepth,
+    audioState,
   } = useAudioEngine();
 
   // Helper to sync local physical key state list
@@ -307,40 +322,6 @@ export default function App() {
   }, []);
 
   const [sharedNotesMock, setSharedNotesMock] = useState<NoteEvent[] | null>(null);
-  const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
-
-  const handleLoadTutorialDemo = (song: TutorialSong) => {
-    setIsRecording(false);
-    setSharedNotesMock(song.demoNotes);
-    setActiveDemoId(song.id);
-    setSongTitle(song.title);
-    setBpm(song.bpm);
-    setInputMode("file");
-    setSheetMusicMode("preview");
-    
-    // Reset playback timing
-    seekToTime(0);
-    
-    // Trigger play
-    if (!isPlaying) {
-      setTimeout(() => {
-        togglePlay();
-      }, 50);
-    }
-    
-    setToastMessage(`Practice Demo "${song.title}" Started!`);
-  };
-
-  const handleStopTutorialDemo = () => {
-    setSharedNotesMock(null);
-    setActiveDemoId(null);
-    stopPlayback();
-    seekToTime(0);
-    
-    // Clear active physical keys
-    physicalActiveKeys.forEach((k) => handlePlaybackStopNote(k));
-    setToastMessage("Cleared Practice Demo");
-  };
   
   // Decoded sequence injection helper:
   useEffect(() => {
@@ -523,6 +504,19 @@ export default function App() {
             {songTitle}
           </h1>
         )}
+        <div className="flex flex-col md:flex-row items-center gap-2 mt-2" id="noteflow-build-badge">
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 bg-zinc-950/85 border border-emerald-500/40 text-emerald-400 rounded-full font-mono text-[9px] md:text-[10px] tracking-wider flex items-center gap-1.5 shadow-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              v2.5 STABLE BUILD
+            </span>
+            <span className="text-zinc-400/90 text-[9px] md:text-[10px] font-mono">Official 1st Release</span>
+          </div>
+          <div className="hidden md:block text-zinc-650 font-mono text-[10px]">•</div>
+          <span className="text-fuchsia-400/90 text-[10px] tracking-widest uppercase font-mono font-medium hover:text-fuchsia-300 transition-colors">
+            Sai Music Academy
+          </span>
+        </div>
       </header>
 
       {/* 2. Sheet Music Strip (Static Clefs or Live partition grid) */}
@@ -537,33 +531,28 @@ export default function App() {
         theme={theme}
       />
 
-      {/* 3. Falling Notes Visualizer Zone with Video-Accurate Interactive Tutorial Overlays */}
-      <NoteCanvas
-        ref={canvasRef}
-        bpm={bpm}
-        inputMode={inputMode}
-        isPlaying={isPlaying}
-        playbackTime={playbackTime}
-        liveElapsedSeconds={liveElapsedSeconds}
-        theme={theme}
-        onCollisionChange={setActiveKeys}
-      >
-        <TutorialOverlay
-          activeMidiNotes={
-            (() => {
-              const merged = new Set<number>();
-              activeKeys.forEach((k) => merged.add(k));
-              physicalActiveKeys.forEach((k) => merged.add(k));
-              return merged;
-            })()
-          }
-          onLoadTutorialDemo={handleLoadTutorialDemo}
-          onStopTutorialDemo={handleStopTutorialDemo}
-          activeDemoId={activeDemoId}
+      {/* 3. Falling Notes Visualizer Zone and Telemetry Display */}
+      <div className="w-full flex-1 min-h-[220px] relative flex flex-col md:block" id="noteflow-visualizer-container">
+        <NoteCanvas
+          ref={canvasRef}
+          bpm={bpm}
+          inputMode={inputMode}
           isPlaying={isPlaying}
           playbackTime={playbackTime}
+          liveElapsedSeconds={liveElapsedSeconds}
+          theme={theme}
+          onCollisionChange={setActiveKeys}
         />
-      </NoteCanvas>
+
+        {/* Real-time high-precision Note and Chord HUD Display */}
+        <div className="absolute top-4 right-4 z-40 max-md:static max-md:mx-4 max-md:my-3">
+          <ActiveNoteHUD
+            activeKeys={activeKeys}
+            physicalActiveKeys={physicalActiveKeys}
+            rootNoteMidi={rootNoteMidi}
+          />
+        </div>
+      </div>
 
       {/* Live recording mini status panel */}
       {isRecording && (
@@ -631,7 +620,10 @@ export default function App() {
         onMidiFileLoaded={handleMidiFileLoaded}
         isMidiParsing={isMidiParsing}
         isPlaying={isPlaying}
-        togglePlay={togglePlay}
+        togglePlay={() => {
+          initAudio();
+          togglePlay();
+        }}
         stopPlayback={stopPlayback}
         playbackTime={playbackTime}
         fileDuration={activePlayableDuration}
@@ -642,6 +634,25 @@ export default function App() {
         toggleRecording={toggleRecording}
         exportRecording={exportRecording}
         hasRecordings={recordedNotes.length > 0}
+
+        instrument={instrument}
+        setInstrument={(inst) => {
+          initAudio();
+          setInstrument(inst);
+        }}
+        instrumentLoading={instrumentLoading}
+        reverbEnabled={reverbEnabled}
+        setReverbEnabled={setReverbEnabled}
+        reverbDecay={reverbDecay}
+        setReverbDecay={setReverbDecay}
+        reverbWet={reverbWet}
+        setReverbWet={setReverbWet}
+        tremoloEnabled={tremoloEnabled}
+        setTremoloEnabled={setTremoloEnabled}
+        tremoloFreq={tremoloFreq}
+        setTremoloFreq={setTremoloFreq}
+        tremoloDepth={tremoloDepth}
+        setTremoloDepth={setTremoloDepth}
       />
     </div>
   );

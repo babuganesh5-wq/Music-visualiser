@@ -16,9 +16,13 @@ import {
   Gauge,
   Sparkles,
   MousePointer,
-  CircleDot
+  CircleDot,
+  Sliders,
+  Loader2,
+  Radio
 } from "lucide-react";
 import { ColorTheme, InputMode, SheetMusicMode } from "../types";
+import { InstrumentType } from "../hooks/useAudioEngine";
 import MidiFileUploader from "./MidiFileUploader";
 
 interface ControlPanelProps {
@@ -61,6 +65,25 @@ interface ControlPanelProps {
   toggleRecording: () => void;
   exportRecording: () => void;
   hasRecordings: boolean;
+
+  // New High-Fidelity Audio Controls
+  instrument: InstrumentType;
+  setInstrument: (inst: InstrumentType) => void;
+  instrumentLoading: boolean;
+
+  reverbEnabled: boolean;
+  setReverbEnabled: (b: boolean) => void;
+  reverbDecay: number;
+  setReverbDecay: (n: number) => void;
+  reverbWet: number;
+  setReverbWet: (n: number) => void;
+
+  tremoloEnabled: boolean;
+  setTremoloEnabled: (b: boolean) => void;
+  tremoloFreq: number;
+  setTremoloFreq: (n: number) => void;
+  tremoloDepth: number;
+  setTremoloDepth: (n: number) => void;
 }
 
 const ROOT_NOTES = [
@@ -115,6 +138,22 @@ export default function ControlPanel({
   toggleRecording,
   exportRecording,
   hasRecordings,
+
+  instrument,
+  setInstrument,
+  instrumentLoading,
+  reverbEnabled,
+  setReverbEnabled,
+  reverbDecay,
+  setReverbDecay,
+  reverbWet,
+  setReverbWet,
+  tremoloEnabled,
+  setTremoloEnabled,
+  tremoloFreq,
+  setTremoloFreq,
+  tremoloDepth,
+  setTremoloDepth,
 }: ControlPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -250,6 +289,183 @@ export default function ControlPanel({
               )}
             </div>
           )}
+
+          {/* Section: Instrument Preset Sound Studio */}
+          <div className="flex flex-col gap-3.5 border-t border-b border-zinc-900 py-3.5" id="audio-studio-rack">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] text-fuchsia-400 font-mono uppercase tracking-widest font-extrabold flex items-center gap-1.5">
+                <Sliders className="w-3 h-3" />
+                <span>STUDIO INSTRUMENTS</span>
+              </span>
+              {instrumentLoading && (
+                <span className="flex items-center gap-1 text-[9px] text-fuchsia-500 font-semibold animate-pulse font-mono">
+                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  LOADING SOUNDS
+                </span>
+              )}
+            </div>
+
+            {/* Instrument Select Buttons */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={() => setInstrument("piano")}
+                className={`py-2 px-1.5 text-xxs font-bold rounded-md border flex flex-col items-center gap-1 transition-all ${
+                  instrument === "piano"
+                    ? "bg-fuchsia-950/40 border-fuchsia-500 text-fuchsia-300 shadow"
+                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span className="font-sans font-bold">Grand Piano</span>
+                <span className="text-[8px] text-zinc-500 font-mono font-medium">Steinberg Acoustic</span>
+              </button>
+
+              <button
+                onClick={() => setInstrument("clarinet")}
+                className={`py-2 px-1.5 text-xxs font-bold rounded-md border flex flex-col items-center gap-1 transition-all ${
+                  instrument === "clarinet"
+                    ? "bg-fuchsia-950/40 border-fuchsia-500 text-fuchsia-300 shadow"
+                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span className="font-sans font-bold">Clarinet</span>
+                <span className="text-[8px] text-zinc-500 font-mono font-medium">Reed Woodwind</span>
+              </button>
+
+              <button
+                onClick={() => setInstrument("flute")}
+                className={`py-2 px-1.5 text-xxs font-bold rounded-md border flex flex-col items-center gap-1 transition-all ${
+                  instrument === "flute"
+                    ? "bg-fuchsia-950/40 border-fuchsia-500 text-fuchsia-300 shadow"
+                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span className="font-sans font-bold">Flute</span>
+                <span className="text-[8px] text-zinc-500 font-mono font-medium">Wind Breath</span>
+              </button>
+
+              <button
+                onClick={() => setInstrument("violin")}
+                className={`py-2 px-1.5 text-xxs font-bold rounded-md border flex flex-col items-center gap-1 transition-all ${
+                  instrument === "violin"
+                    ? "bg-fuchsia-950/40 border-fuchsia-500 text-fuchsia-300 shadow"
+                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span className="font-sans font-bold">Violin</span>
+                <span className="text-[8px] text-zinc-500 font-mono font-medium">Expression Bow</span>
+              </button>
+
+              <button
+                onClick={() => setInstrument("guitar")}
+                className={`py-2 px-1.5 text-xxs font-bold rounded-md border flex-col items-center gap-1 transition-all col-span-2 flex ${
+                  instrument === "guitar"
+                    ? "bg-fuchsia-950/40 border-fuchsia-500 text-fuchsia-300 shadow"
+                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span className="font-sans font-bold">Nylon Guitar</span>
+                <span className="text-[8px] text-zinc-500 font-mono font-medium">Plucked String Concert Acoustic</span>
+              </button>
+            </div>
+
+            {/* HIGH END DSP FX RACK MOUNTED COVERS */}
+            <div className="flex flex-col gap-2.5 bg-zinc-950 p-3 rounded-lg border border-zinc-900 text-xs">
+              <span className="text-[9px] text-zinc-400 font-mono uppercase tracking-widest font-extrabold flex items-center justify-between">
+                <span>STUDIO DSP FX MATRIX</span>
+                <span className="text-emerald-400 animate-pulse text-[8px]">● ONLINE</span>
+              </span>
+
+              {/* Reverb Controller Zone */}
+              <div className="flex flex-col gap-1.5 border-b border-zinc-900/50 pb-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xxs font-bold font-sans text-zinc-300">Spacey Reverb</span>
+                  <input
+                    type="checkbox"
+                    checked={reverbEnabled}
+                    onChange={(e) => setReverbEnabled(e.target.checked)}
+                    className="w-3 h-3 rounded text-fuchsia-600 border-zinc-800 focus:ring-0 accent-fuchsia-500 cursor-pointer"
+                  />
+                </div>
+                {reverbEnabled && (
+                  <div className="flex flex-col gap-1 pl-1 bg-zinc-900/10 rounded">
+                    {/* Reverb Decay */}
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-zinc-500">Decay Time</span>
+                      <span className="font-mono text-fuchsia-400 font-bold">{reverbDecay.toFixed(1)}s</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={8.0}
+                      step={0.1}
+                      value={reverbDecay}
+                      onChange={(e) => setReverbDecay(parseFloat(e.target.value))}
+                      className="accent-fuchsia-500 h-1 cursor-pointer w-full"
+                    />
+                    {/* Reverb Mix / Wet */}
+                    <div className="flex items-center justify-between text-[10px] mt-1">
+                      <span className="text-zinc-500">Mix (Wet level)</span>
+                      <span className="font-mono text-fuchsia-400 font-bold">{Math.round(reverbWet * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.0}
+                      step={0.05}
+                      value={reverbWet}
+                      onChange={(e) => setReverbWet(parseFloat(e.target.value))}
+                      className="accent-fuchsia-500 h-1 cursor-pointer w-full"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Tremolo LFO Controller Zone */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xxs font-bold font-sans text-zinc-300">Volume Tremolo</span>
+                  <input
+                    type="checkbox"
+                    checked={tremoloEnabled}
+                    onChange={(e) => setTremoloEnabled(e.target.checked)}
+                    className="w-3 h-3 rounded text-fuchsia-600 border-zinc-800 focus:ring-0 accent-fuchsia-500 cursor-pointer"
+                  />
+                </div>
+                {tremoloEnabled && (
+                  <div className="flex flex-col gap-1 pl-1 bg-zinc-900/10 rounded">
+                    {/* Tremolo speed / freq */}
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-zinc-500">LFO Rate</span>
+                      <span className="font-mono text-fuchsia-400 font-bold">{tremoloFreq.toFixed(1)} Hz</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={15.0}
+                      step={0.2}
+                      value={tremoloFreq}
+                      onChange={(e) => setTremoloFreq(parseFloat(e.target.value))}
+                      className="accent-fuchsia-500 h-1 cursor-pointer w-full"
+                    />
+                    {/* Tremolo depth */}
+                    <div className="flex items-center justify-between text-[10px] mt-1">
+                      <span className="text-zinc-500">Modulation Depth</span>
+                      <span className="font-mono text-fuchsia-400 font-bold">{Math.round(tremoloDepth * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.0}
+                      step={0.05}
+                      value={tremoloDepth}
+                      onChange={(e) => setTremoloDepth(parseFloat(e.target.value))}
+                      className="accent-fuchsia-500 h-1 cursor-pointer w-full"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
           {/* Section: Visual Style customization */}
           <div className="flex flex-col gap-2">

@@ -177,7 +177,7 @@ export default function PianoKeyboard({
 
       {/* Piano Keyboard core */}
       <div
-        className="w-full h-[100px] md:h-[120px] sm:h-[130px] flex relative border-t border-zinc-900 bg-black cursor-pointer overflow-hidden touch-none"
+        className="w-full h-[140px] sm:h-[165px] md:h-[200px] flex relative border-t border-zinc-900 bg-black cursor-pointer overflow-hidden touch-none"
         onMouseDown={() => { isMouseDownRef.current = true; }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}

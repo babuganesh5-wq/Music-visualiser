@@ -1,6 +1,6 @@
 {
-  "name": "NoteFlow",
-  "description": "An interactive Synthesia-style piano visualizer with real-time chord detection, scrolling melody guides, responsive keyboard, sheet music strip, MIDI file playback, and interactive tutorial modes.",
+  "name": "Sai piano roll experience",
+  "description": "A high-performance Synthesia-style piano roll experience owned by Sai Music Academy. Celebrates v2.5 stable release with live falling notes, grand acoustic keybeds, and dynamic studio processing.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

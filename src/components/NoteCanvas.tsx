@@ -15,7 +15,6 @@ interface NoteCanvasProps {
   liveElapsedSeconds: number;
   theme: ColorTheme;
   onCollisionChange: (activeKeys: Set<number>) => void;
-  children?: React.ReactNode;
 }
 
 export interface NoteCanvasRef {
@@ -25,7 +24,7 @@ export interface NoteCanvasRef {
 }
 
 const NoteCanvas = forwardRef<NoteCanvasRef, NoteCanvasProps>(
-  ({ bpm, inputMode, isPlaying, playbackTime, liveElapsedSeconds, theme, onCollisionChange, children }, ref) => {
+  ({ bpm, inputMode, isPlaying, playbackTime, liveElapsedSeconds, theme, onCollisionChange }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
     const { spawnLiveNote, releaseLiveNote, setNotesList, dimensions } = useNotePhysics({
@@ -56,7 +55,6 @@ const NoteCanvas = forwardRef<NoteCanvasRef, NoteCanvasProps>(
           id="falling-notes-canvas"
           className="absolute inset-0 w-full h-full block"
         />
-        {children}
       </div>
     );
   }
