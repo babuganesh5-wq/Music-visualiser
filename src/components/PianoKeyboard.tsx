@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from "react";
-import { getNotesInRange, getWhiteKeysInRange, isBlackKey, midiToName } from "../utils/noteUtils";
+import { getNotesInRange, getWhiteKeysInRange, isBlackKey, midiToName, START_MIDI, END_MIDI } from "../utils/noteUtils";
 import { getSargamLabel } from "../utils/sargamUtils";
 import { getHandColors } from "../utils/colorUtils";
 import { ColorTheme } from "../types";
@@ -19,6 +19,9 @@ interface PianoKeyboardProps {
   showSargamLabels: boolean;
   rootNoteMidi: number; // default C = 60
   theme: ColorTheme;
+  startMidi?: number;
+  endMidi?: number;
+  isShortScreen?: boolean;
 }
 
 export default function PianoKeyboard({
@@ -31,9 +34,13 @@ export default function PianoKeyboard({
   showSargamLabels,
   rootNoteMidi,
   theme,
+  startMidi = START_MIDI,
+  endMidi = END_MIDI,
+  isShortScreen = false,
 }: PianoKeyboardProps) {
   const isMouseDownRef = useRef(false);
   const activeTouchesRef = useRef<Map<number, number>>(new Map()); // TouchID -> Midi note
+  const mouseActiveKeysRef = useRef<Set<number>>(new Set());
 
   // Combine both types of active keys to determine highlighting and color rendering
   const isKeyActive = (midi: number) => {
@@ -95,25 +102,36 @@ export default function PianoKeyboard({
     };
   };
 
-  const whiteKeys = getWhiteKeysInRange();
-  const allNotes = getNotesInRange();
+  const whiteKeys = getWhiteKeysInRange(startMidi, endMidi);
+  const allNotes = getNotesInRange(startMidi, endMidi);
 
   const handleKeyInteractionStart = (midi: number) => {
-    onNoteOn(midi);
+    if (!mouseActiveKeysRef.current.has(midi)) {
+      mouseActiveKeysRef.current.add(midi);
+      onNoteOn(midi);
+    }
   };
 
   const handleKeyInteractionEnd = (midi: number) => {
-    onNoteOff(midi);
+    if (mouseActiveKeysRef.current.has(midi)) {
+      mouseActiveKeysRef.current.delete(midi);
+      onNoteOff(midi);
+    }
   };
 
   // Mouse drag play support
   useEffect(() => {
     const handleMouseUpGlobal = () => {
       isMouseDownRef.current = false;
+      // Release all mouse active keys to prevent stuck notes on drag-out
+      mouseActiveKeysRef.current.forEach((midi) => {
+        onNoteOff(midi);
+      });
+      mouseActiveKeysRef.current.clear();
     };
     window.addEventListener("mouseup", handleMouseUpGlobal);
     return () => window.removeEventListener("mouseup", handleMouseUpGlobal);
-  }, []);
+  }, [onNoteOff]);
 
   // Multi-touch handler
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -124,10 +142,12 @@ export default function PianoKeyboard({
 
     changedTouches.forEach((touch: any) => {
       const touchX = touch.clientX - rect.left;
+      const touchY = touch.clientY - rect.top;
       const xPct = (touchX / rect.width) * 100;
+      const yPct = (touchY / rect.height) * 100;
       
       // Determine which key was tapped based on offset
-      const midi = getMidiFromPct(xPct);
+      const midi = getMidiFromCoords(xPct, yPct);
       if (midi) {
         activeTouchesRef.current.set(touch.identifier, midi);
         onNoteOn(midi);
@@ -143,15 +163,21 @@ export default function PianoKeyboard({
 
     targetTouches.forEach((touch: any) => {
       const touchX = touch.clientX - rect.left;
+      const touchY = touch.clientY - rect.top;
       const xPct = (touchX / rect.width) * 100;
+      const yPct = (touchY / rect.height) * 100;
       
       const prevMidi = activeTouchesRef.current.get(touch.identifier);
-      const currentMidi = getMidiFromPct(xPct);
+      const currentMidi = getMidiFromCoords(xPct, yPct);
       
-      if (currentMidi && prevMidi !== currentMidi) {
+      if (prevMidi !== currentMidi) {
         if (prevMidi) onNoteOff(prevMidi);
-        activeTouchesRef.current.set(touch.identifier, currentMidi);
-        onNoteOn(currentMidi);
+        if (currentMidi) {
+          activeTouchesRef.current.set(touch.identifier, currentMidi);
+          onNoteOn(currentMidi);
+        } else {
+          activeTouchesRef.current.delete(touch.identifier);
+        }
       }
     });
   };
@@ -169,26 +195,31 @@ export default function PianoKeyboard({
     });
   };
 
-  const getMidiFromPct = (pct: number): number | null => {
-    // 28 white keys
-    const W_white = 100 / 28;
+  const getMidiFromCoords = (pctX: number, pctY: number): number | null => {
+    const numWhite = whiteKeys.length;
+    const W_white = 100 / numWhite;
     const W_black = W_white * 0.58;
 
-    // Check black keys first (since they overlap)
-    for (let m = 48; m <= 95; m++) {
-      if (isBlackKey(m)) {
-        const leftWhiteMidi = m - 1;
-        const idx = whiteKeys.indexOf(leftWhiteMidi);
-        const left = (idx + 1) * W_white - W_black / 2;
-        const right = left + W_black;
-        if (pct >= left && pct <= right) {
-          return m;
+    // Black keys only exist in the top 60% of height (pctY < 60)
+    if (pctY < 60) {
+      // Check black keys first (since they overlap)
+      for (let m = startMidi; m <= endMidi; m++) {
+        if (isBlackKey(m)) {
+          const leftWhiteMidi = m - 1;
+          const idx = whiteKeys.indexOf(leftWhiteMidi);
+          if (idx !== -1) {
+            const left = (idx + 1) * W_white - W_black / 2;
+            const right = left + W_black;
+            if (pctX >= left && pctX <= right) {
+              return m;
+            }
+          }
         }
       }
     }
 
     // Check white keys
-    const whiteIdx = Math.floor(pct / W_white);
+    const whiteIdx = Math.floor(pctX / W_white);
     if (whiteIdx >= 0 && whiteIdx < whiteKeys.length) {
       return whiteKeys[whiteIdx];
     }
@@ -203,7 +234,7 @@ export default function PianoKeyboard({
 
       {/* Piano Keyboard core */}
       <div
-        className="w-full h-[140px] sm:h-[165px] md:h-[200px] flex relative border-t border-zinc-900 bg-black cursor-pointer overflow-hidden touch-none"
+        className={`w-full ${isShortScreen ? "h-[85px]" : "h-[140px] sm:h-[165px] md:h-[200px]"} flex relative border-t border-zinc-900 bg-black cursor-pointer overflow-hidden touch-none`}
         onMouseDown={() => { isMouseDownRef.current = true; }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -220,7 +251,7 @@ export default function PianoKeyboard({
             <div
               key={`white-${midi}`}
               id={`piano-key-${midi}`}
-              className={`h-full flex-1 border-r border-b border-zinc-400 select-none flex flex-col justify-end items-center pb-2 md:pb-4 transition-all duration-75 relative ${getKeyStyle(
+              className={`h-full flex-1 border-r border-b border-zinc-400 select-none flex flex-col justify-end items-center ${isShortScreen ? "pb-0.5" : "pb-2 md:pb-4"} transition-all duration-75 relative ${getKeyStyle(
                 midi,
                 false
               )}`}
@@ -241,14 +272,14 @@ export default function PianoKeyboard({
                 handleKeyInteractionEnd(midi);
               }}
             >
-              <div className="flex flex-col items-center justify-center pointer-events-none gap-0.5 text-[9px] md:text-xxs font-semibold uppercase tracking-wider">
+              <div className={`flex flex-col items-center justify-center pointer-events-none gap-0.5 ${isShortScreen ? "text-[7px]" : "text-[9px] md:text-xxs"} font-semibold uppercase tracking-wider`}>
                 {showSargamLabels && (
-                  <span className={`${isKeyActive(midi) ? "text-white" : "text-emerald-700"} font-mono text-[9px]`}>
+                  <span className={`${isKeyActive(midi) ? "text-white" : "text-emerald-700"} font-mono ${isShortScreen ? "text-[7px]" : "text-[9px]"}`}>
                     {sargamSyllable}
                   </span>
                 )}
                 {showNoteLabels && (
-                  <span className={`${isKeyActive(midi) ? "text-white" : isNoteC ? "text-zinc-900 font-bold" : "text-zinc-600"} text-[8px] md:text-[9px]`}>
+                  <span className={`${isKeyActive(midi) ? "text-white" : isNoteC ? "text-zinc-900 font-bold" : "text-zinc-600"} ${isShortScreen ? "text-[7px]" : "text-[8px] md:text-[9px]"}`}>
                     {name}
                   </span>
                 )}
@@ -261,7 +292,8 @@ export default function PianoKeyboard({
         {allNotes.filter(isBlackKey).map((midi) => {
           const leftWhiteMidi = midi - 1;
           const idx = whiteKeys.indexOf(leftWhiteMidi);
-          const W_white = 100 / 28;
+          if (idx === -1) return null;
+          const W_white = 100 / whiteKeys.length;
           const W_black = W_white * 0.58;
           const leftPct = (idx + 1) * W_white - W_black / 2;
           const sargamSyllable = getSargamLabel(midi, rootNoteMidi);
@@ -271,7 +303,7 @@ export default function PianoKeyboard({
             <div
               key={`black-${midi}`}
               id={`piano-key-${midi}`}
-              className={`h-[60%] select-none border border-black rounded-b flex flex-col justify-end items-center pb-1 transition-all duration-75 absolute z-20 ${getKeyStyle(
+              className={`h-[60%] select-none border border-black rounded-b flex flex-col justify-end items-center ${isShortScreen ? "pb-0.5" : "pb-1"} transition-all duration-75 absolute z-20 ${getKeyStyle(
                 midi,
                 true
               )}`}
@@ -297,9 +329,9 @@ export default function PianoKeyboard({
                 handleKeyInteractionEnd(midi);
               }}
             >
-              <div className="flex flex-col items-center pointer-events-none text-[8px] md:text-xxs scale-90 md:scale-100 gap-0.5 font-medium tracking-tight">
-                {showSargamLabels && <span className="text-emerald-300 font-mono text-[8px]">{sargamSyllable}</span>}
-                {showNoteLabels && <span className="text-zinc-400 font-mono text-[7px]">{name}</span>}
+              <div className={`flex flex-col items-center pointer-events-none ${isShortScreen ? "text-[6px]" : "text-[8px] md:text-xxs"} scale-90 md:scale-100 gap-0.5 font-medium tracking-tight`}>
+                {showSargamLabels && <span className={`text-emerald-300 font-mono ${isShortScreen ? "text-[6px]" : "text-[8px]"}`}>{sargamSyllable}</span>}
+                {showNoteLabels && <span className={`text-zinc-400 font-mono ${isShortScreen ? "text-[6px]" : "text-[7px]"}`}>{name}</span>}
               </div>
             </div>
           );

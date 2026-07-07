@@ -16,6 +16,8 @@ interface SheetMusicStripProps {
   keySignature: string;
   isLiveMode: boolean;
   theme: "pink-green" | "blue-orange" | "gold-teal";
+  isMobilePortrait?: boolean;
+  isShortScreen?: boolean;
   
   // Interactive communication callbacks
   activeKeys: Set<number>;
@@ -34,6 +36,8 @@ export default function SheetMusicStrip({
   keySignature,
   isLiveMode,
   theme,
+  isMobilePortrait = false,
+  isShortScreen = false,
   activeKeys,
   physicalActiveKeys,
   physicalActiveSources = {},
@@ -42,7 +46,7 @@ export default function SheetMusicStrip({
 }: SheetMusicStripProps) {
   return (
     <div
-      className="w-full h-[155px] sm:h-[185px] bg-zinc-950 text-white border-b border-zinc-900 overflow-hidden relative shrink-0"
+      className={`w-full ${isShortScreen ? "h-[90px]" : isMobilePortrait ? "h-[105px]" : "h-[155px]"} ${isShortScreen ? "" : "sm:h-[185px]"} bg-zinc-950 text-white border-b border-zinc-900 overflow-hidden relative shrink-0`}
       id="sheet-music-strip"
     >
       {sheetMusicMode === "static" && (
@@ -54,6 +58,8 @@ export default function SheetMusicStrip({
           onNoteOff={onNoteOff}
           keySignature={keySignature}
           theme={theme}
+          isMobilePortrait={isMobilePortrait}
+          isShortScreen={isShortScreen}
         />
       )}
       
@@ -66,6 +72,8 @@ export default function SheetMusicStrip({
           onNoteOff={onNoteOff}
           keySignature={keySignature}
           theme={theme}
+          isMobilePortrait={isMobilePortrait}
+          isShortScreen={isShortScreen}
         />
       )}
 

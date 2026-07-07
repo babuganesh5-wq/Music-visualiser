@@ -93,7 +93,12 @@ export default function ActiveNoteHUD({
   rootNoteMidi = 60,
   deviceName = null,
 }: ActiveNoteHUDProps) {
-  const [isMinimized, setIsMinimized] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(() => {
+    if (typeof window !== "undefined") {
+      return window.innerWidth < 768;
+    }
+    return false;
+  });
 
   // Merge and sort all currently active keys
   const activeList: number[] = useMemo(() => {

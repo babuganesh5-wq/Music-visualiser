@@ -15,6 +15,8 @@ interface NoteCanvasProps {
   liveElapsedSeconds: number;
   theme: ColorTheme;
   onCollisionChange: (activeKeys: Set<number>) => void;
+  startMidi?: number;
+  endMidi?: number;
 }
 
 export interface NoteCanvasRef {
@@ -24,7 +26,7 @@ export interface NoteCanvasRef {
 }
 
 const NoteCanvas = forwardRef<NoteCanvasRef, NoteCanvasProps>(
-  ({ bpm, inputMode, isPlaying, playbackTime, liveElapsedSeconds, theme, onCollisionChange }, ref) => {
+  ({ bpm, inputMode, isPlaying, playbackTime, liveElapsedSeconds, theme, onCollisionChange, startMidi, endMidi }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
     const { spawnLiveNote, releaseLiveNote, setNotesList, dimensions } = useNotePhysics({
@@ -36,6 +38,8 @@ const NoteCanvas = forwardRef<NoteCanvasRef, NoteCanvasProps>(
       liveElapsedSeconds,
       theme,
       onCollisionChange,
+      startMidi,
+      endMidi,
     });
 
     useImperativeHandle(ref, () => ({

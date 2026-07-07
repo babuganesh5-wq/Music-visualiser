@@ -66,6 +66,22 @@ const COMPUTER_KEY_MAP: Record<string, number> = {
 
 export default function App() {
   const [songTitle, setSongTitle] = useState("Sai Piano Experience");
+  const [isMobilePortrait, setIsMobilePortrait] = useState(false);
+  const [isShortScreen, setIsShortScreen] = useState(false);
+
+  useEffect(() => {
+    const checkOrientation = () => {
+      setIsMobilePortrait(window.innerWidth < 640 && window.innerHeight > window.innerWidth);
+      setIsShortScreen(window.innerHeight < 520);
+    };
+    checkOrientation();
+    window.addEventListener("resize", checkOrientation);
+    return () => window.removeEventListener("resize", checkOrientation);
+  }, []);
+
+  const startMidi = 48; // C3
+  const endMidi = isMobilePortrait ? 83 : 95; // B5 (mobile portrait) or B6 (desktop)
+
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>("keys");
   const [theme, setTheme] = useState<ColorTheme>("pink-green");
@@ -605,7 +621,7 @@ export default function App() {
       {/* Toast Alert Box */}
       {toastMessage && (
         <div
-          className="absolute top-4 left-4 z-50 bg-zinc-900 border border-fuchsia-500/50 text-fuchsia-100 font-mono text-2xs md:text-xs py-2 px-4 rounded-lg shadow-2xl flex items-center gap-2 animate-bounce uppercase tracking-wide border-l-4 border-l-fuchsia-500"
+          className="absolute top-2 left-2 right-2 xs:top-4 xs:left-4 xs:right-auto max-w-[calc(100%-1rem)] xs:max-w-md z-50 bg-zinc-900 border border-fuchsia-500/50 text-fuchsia-100 font-mono text-[9px] xs:text-2xs md:text-xs py-2 px-4 rounded-lg shadow-2xl flex items-center gap-2 animate-bounce uppercase tracking-wide border-l-4 border-l-fuchsia-500"
           id="noteflow-toast-notif"
         >
           <Sparkles className="w-4 h-4 text-fuchsia-400 animate-spin" />
@@ -614,41 +630,43 @@ export default function App() {
       )}
 
       {/* 1. Song Title Bar */}
-      <header className="w-full flex flex-col justify-center items-center py-1.5 md:py-3 relative z-10 shrink-0" id="noteflow-header">
-        {isEditingTitle ? (
-          <input
-            type="text"
-            value={songTitle}
-            onChange={(e) => setSongTitle(e.target.value)}
-            onBlur={() => setIsEditingTitle(false)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") setIsEditingTitle(false);
-            }}
-            className="text-white text-xl sm:text-3xl md:text-5xl font-light text-center border-b border-zinc-700 bg-transparent py-0.5 focus:outline-none focus:border-fuchsia-500 max-w-[80%] font-sans"
-            autoFocus
-          />
-        ) : (
-          <h1
-            onClick={() => setIsEditingTitle(true)}
-            className="text-white text-xl sm:text-3xl md:text-5xl font-light text-center cursor-pointer transition-all hover:text-fuchsia-400 font-sans tracking-tight"
-            title="Click to rename song"
-          >
-            {songTitle}
-          </h1>
-        )}
-        <div className="flex items-center gap-2 mt-0.5 sm:mt-1" id="noteflow-build-badge">
-          <div className="flex items-center gap-1.5">
-            <span className="px-2 py-0.5 bg-zinc-950/85 border border-emerald-500/40 text-emerald-400 rounded-full font-mono text-[8px] md:text-[10px] tracking-wider flex items-center gap-1 shadow-md">
-              <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span>
-              STABLE BUILD
+      {!isShortScreen && (
+        <header className={`w-full flex flex-col justify-center items-center ${isMobilePortrait ? "py-1" : "py-1.5 md:py-3"} relative z-10 shrink-0`} id="noteflow-header">
+          {isEditingTitle ? (
+            <input
+              type="text"
+              value={songTitle}
+              onChange={(e) => setSongTitle(e.target.value)}
+              onBlur={() => setIsEditingTitle(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") setIsEditingTitle(false);
+              }}
+              className={`text-white ${isMobilePortrait ? "text-lg" : "text-xl sm:text-3xl md:text-5xl"} font-light text-center border-b border-zinc-700 bg-transparent py-0.5 focus:outline-none focus:border-fuchsia-500 max-w-[80%] font-sans`}
+              autoFocus
+            />
+          ) : (
+            <h1
+              onClick={() => setIsEditingTitle(true)}
+              className={`text-white ${isMobilePortrait ? "text-lg" : "text-xl sm:text-3xl md:text-5xl"} font-light text-center cursor-pointer transition-all hover:text-fuchsia-400 font-sans tracking-tight`}
+              title="Click to rename song"
+            >
+              {songTitle}
+            </h1>
+          )}
+          <div className="flex items-center gap-2 mt-0.5 sm:mt-1" id="noteflow-build-badge">
+            <div className="flex items-center gap-1.5">
+              <span className="px-2 py-0.5 bg-zinc-950/85 border border-emerald-500/40 text-emerald-400 rounded-full font-mono text-[8px] md:text-[10px] tracking-wider flex items-center gap-1 shadow-md">
+                <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span>
+                STABLE BUILD
+              </span>
+            </div>
+            <div className="text-zinc-650 font-mono text-[8px] md:text-[10px]">•</div>
+            <span className="text-fuchsia-400/90 text-[8px] md:text-[10px] tracking-widest font-mono font-medium hover:text-fuchsia-300 transition-colors">
+              Sai Piano Experience
             </span>
           </div>
-          <div className="text-zinc-650 font-mono text-[8px] md:text-[10px]">•</div>
-          <span className="text-fuchsia-400/90 text-[8px] md:text-[10px] tracking-widest font-mono font-medium hover:text-fuchsia-300 transition-colors">
-            Sai Piano Experience
-          </span>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* 2. Sheet Music Strip (Static Clefs or Live partition grid) */}
       <SheetMusicStrip
@@ -660,6 +678,8 @@ export default function App() {
         keySignature={keySignature}
         isLiveMode={inputMode !== "file"}
         theme={theme}
+        isMobilePortrait={isMobilePortrait}
+        isShortScreen={isShortScreen}
         activeKeys={activeKeys}
         physicalActiveKeys={physicalActiveKeys}
         physicalActiveSources={physicalActiveSources}
@@ -668,7 +688,7 @@ export default function App() {
       />
 
       {/* 3. Falling Notes Visualizer Zone and Telemetry Display */}
-      <div className="w-full flex-1 min-h-[100px] md:min-h-[180px] relative flex flex-col" id="noteflow-visualizer-container">
+      <div className={`w-full flex-1 ${isShortScreen ? "min-h-[50px]" : "min-h-[100px] md:min-h-[180px]"} relative flex flex-col`} id="noteflow-visualizer-container">
         <NoteCanvas
           ref={canvasRef}
           bpm={bpm}
@@ -678,10 +698,12 @@ export default function App() {
           liveElapsedSeconds={liveElapsedSeconds}
           theme={theme}
           onCollisionChange={setActiveKeys}
+          startMidi={startMidi}
+          endMidi={endMidi}
         />
 
         {/* Real-time high-precision Note and Chord HUD Display */}
-        <div className="absolute top-2 right-2 md:top-4 md:right-4 z-40 scale-85 sm:scale-100 origin-top-right">
+        <div className="absolute top-2 left-2 md:top-4 md:left-4 z-40 scale-85 sm:scale-100 origin-top-left">
           <ActiveNoteHUD
             activeKeys={activeKeys}
             physicalActiveKeys={physicalActiveKeys}
@@ -723,14 +745,19 @@ export default function App() {
         showSargamLabels={showSargamLabels}
         rootNoteMidi={rootNoteMidi}
         theme={theme}
+        startMidi={startMidi}
+        endMidi={endMidi}
+        isShortScreen={isShortScreen}
       />
 
       {/* 5. Custom bottom footer bar */}
-      <footer className="w-full py-1.5 md:py-3 flex justify-center items-center select-none cursor-default bg-black shrink-0" id="noteflow-footer">
-        <span className="text-zinc-650 font-sans text-[10px] md:text-xs font-light tracking-wide text-center uppercase">
-          Follow for more easy Tutorials
-        </span>
-      </footer>
+      {!isMobilePortrait && !isShortScreen && (
+        <footer className="w-full py-1.5 md:py-3 flex justify-center items-center select-none cursor-default bg-black shrink-0" id="noteflow-footer">
+          <span className="text-zinc-650 font-sans text-[10px] md:text-xs font-light tracking-wide text-center uppercase">
+            Follow for more easy Tutorials
+          </span>
+        </footer>
+      )}
 
       {/* 6. Settings Floating GUI console */}
       <ControlPanel

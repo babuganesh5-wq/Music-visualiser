@@ -24,9 +24,9 @@ export function midiToHz(midi: number): number {
 }
 
 // Get list of all white keys in our range
-export function getWhiteKeysInRange(): number[] {
+export function getWhiteKeysInRange(startMidi = START_MIDI, endMidi = END_MIDI): number[] {
   const keys: number[] = [];
-  for (let m = START_MIDI; m <= END_MIDI; m++) {
+  for (let m = startMidi; m <= endMidi; m++) {
     if (!isBlackKey(m)) {
       keys.push(m);
     }
@@ -35,9 +35,9 @@ export function getWhiteKeysInRange(): number[] {
 }
 
 // Get list of all notes in range
-export function getNotesInRange(): number[] {
+export function getNotesInRange(startMidi = START_MIDI, endMidi = END_MIDI): number[] {
   const keys: number[] = [];
-  for (let m = START_MIDI; m <= END_MIDI; m++) {
+  for (let m = startMidi; m <= endMidi; m++) {
     keys.push(m);
   }
   return keys;

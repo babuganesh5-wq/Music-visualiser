@@ -13,6 +13,8 @@ interface InteractiveGrandStaffProps {
   onNoteOff?: (midi: number) => void;
   keySignature?: string;
   theme: "pink-green" | "blue-orange" | "gold-teal";
+  isMobilePortrait?: boolean;
+  isShortScreen?: boolean;
 }
 
 const CHORD_TEMPLATES = [
@@ -111,6 +113,8 @@ export default function InteractiveGrandStaff({
   onNoteOff,
   keySignature = "C Major",
   theme,
+  isMobilePortrait = false,
+  isShortScreen = false,
 }: InteractiveGrandStaffProps) {
   const [hoveredMidi, setHoveredMidi] = useState<number | null>(null);
   const [hoveredX, setHoveredX] = useState<number>(440);
@@ -291,29 +295,33 @@ export default function InteractiveGrandStaff({
   return (
     <div className="w-full h-full flex flex-col items-center bg-zinc-950 p-1 md:p-2 border-b border-zinc-800" id="interactive-grand-staff-module">
       {/* Dynamic Subheader Banner */}
-      <div className="w-full flex justify-between items-center px-4 py-0.5 font-mono text-[9px] md:text-xs text-zinc-400 select-none border-b border-zinc-900/50 flex-none">
-        <span className="text-[10px] md:text-xs">
+      <div className="w-full flex justify-between items-center px-2 sm:px-4 py-0.5 font-mono text-[8px] xs:text-[10px] md:text-xs text-zinc-400 select-none border-b border-zinc-900/50 flex-none">
+        <span className="text-[8px] xs:text-[10px] md:text-xs flex items-center gap-1">
           🎹 <span className="font-semibold text-zinc-300">Western Grand Staff</span>
-          {hoveredMidi !== null && (
-            <span className="ml-3 text-emerald-400 font-bold transition-all animate-pulse">
+          {hoveredMidi !== null && !isMobilePortrait && !isShortScreen && (
+            <span className="ml-2 text-emerald-400 font-bold transition-all animate-pulse">
               [ Hovered: {NOTE_NAMES[hoveredMidi % 12]}${Math.floor(hoveredMidi / 12) - 1} ]
             </span>
           )}
         </span>
-        <span className="text-zinc-500 hidden sm:inline">CLICK STAFF TO PLAY NOTES</span>
-        <span className="text-[10px] md:text-xs font-bold text-fuchsia-400 drop-shadow">
+        <span className="text-zinc-500 hidden md:inline">CLICK STAFF TO PLAY NOTES</span>
+        <span className="text-[8px] xs:text-[10px] md:text-xs font-bold text-fuchsia-400 drop-shadow flex-shrink-0">
           Key Signature: {keySignature}
         </span>
       </div>
 
       <div className="w-full relative flex-1 flex justify-center items-center overflow-hidden">
         {/* Chord Title HUD overlay */}
-        <div className="absolute top-1.5 inset-x-0 mx-auto text-center pointer-events-none z-10 transition-all">
+        <div className="absolute top-1 inset-x-0 mx-auto text-center pointer-events-none z-10 transition-all">
           <span 
-            className="px-4 py-1 rounded bg-black/60 backdrop-blur-md border border-zinc-800/80 font-mono text-xxs sm:text-xs uppercase tracking-widest font-semibold transition-all shadow-inner"
+            className="px-2 py-0.5 sm:px-4 sm:py-1 rounded bg-black/75 backdrop-blur-md border border-zinc-800/80 font-mono text-[8px] xs:text-[9px] sm:text-xs uppercase tracking-wider sm:tracking-widest font-semibold transition-all shadow-inner"
             style={{ color: detectedChord ? themeAccentColor : "#71717a" }}
           >
-            {detectedChord ? `Chord Detected: ${detectedChord}` : "Ready — Play keys to map notation"}
+            {detectedChord 
+              ? `Chord: ${detectedChord}` 
+              : (isMobilePortrait || isShortScreen)
+                ? "Ready — Play keys"
+                : "Ready — Play keys to map notation"}
           </span>
         </div>
 

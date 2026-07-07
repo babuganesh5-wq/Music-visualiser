@@ -16,6 +16,8 @@ interface UseNotePhysicsProps {
   liveElapsedSeconds: number; // For live play
   theme: "pink-green" | "blue-orange" | "gold-teal";
   onCollisionChange: (activeKeys: Set<number>) => void;
+  startMidi?: number;
+  endMidi?: number;
 }
 
 export interface KeyGeometry {
@@ -44,6 +46,8 @@ export function useNotePhysics({
   liveElapsedSeconds,
   theme,
   onCollisionChange,
+  startMidi = START_MIDI,
+  endMidi = END_MIDI,
 }: UseNotePhysicsProps) {
   const notesRef = useRef<FallingNote[]>([]);
   const particlesRef = useRef<Particle[]>([]);
@@ -57,7 +61,7 @@ export function useNotePhysics({
   // Calculate coordinates for white and black keys
   const calculateGeometries = (width: number, height: number) => {
     const geometries = new Map<number, KeyGeometry>();
-    const whiteKeys = getWhiteKeysInRange();
+    const whiteKeys = getWhiteKeysInRange(startMidi, endMidi);
     const numWhiteKeys = whiteKeys.length;
     const whiteWidth = width / numWhiteKeys;
     const blackWidth = whiteWidth * 0.58;
@@ -74,11 +78,9 @@ export function useNotePhysics({
 
     // Then assign black keys based on white key indexes
     let currentWhiteIdx = 0;
-    for (let m = START_MIDI; m <= END_MIDI; m++) {
+    for (let m = startMidi; m <= endMidi; m++) {
       if (isBlackKey(m)) {
         // Find which white index is to the left of this black key
-        // Black keys are: C# (1), D# (3), F# (6), G# (8), A# (10)
-        // They sit after white keys: C (0), D (2), F (5), G (7), A (9)
         const leftWhiteIdx = currentWhiteIdx - 1;
         const boundaryX = (leftWhiteIdx + 1) * whiteWidth;
         geometries.set(m, {
@@ -94,6 +96,10 @@ export function useNotePhysics({
 
     geometriesRef.current = geometries;
   };
+
+  useEffect(() => {
+    calculateGeometries(dimensions.width, dimensions.height);
+  }, [startMidi, endMidi, dimensions]);
 
   // Add a live note block
   const spawnLiveNote = (midi: number, hand: "left" | "right", colorStart: string, colorEnd: string) => {
